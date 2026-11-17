@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: stg_matches
+    description: >
+      One row per fixture, typed. The grain is the fixture: a single football match,
+      identified by the upstream API's fixture_id, which is unique across every league
+      and season in the feed.
+
+      Three things to know before building on this model:
+
+      1. `season` is the feed's label, not a year. 37 of 38 leagues label a season by
+         its start year (england-premier-league season 2026 ran Aug 2026 onward).
+         nigeria-npfl labels by END year: its season 2026 ran Aug 2025 - May 2026,
+         and its season 2027 is the campaign in progress. So season 2027 is not future
+         or corrupt data - it is one league's naming convention, and 2027 holds 118 rows
+         from one league only.
+
+      2. Penalty goals are 77% null and null means "not reported", not zero.
+
+      3. home_xg / away_xg are 100% null. They are carried through typed as double so
+         the schema does not change when the feed starts populating them.
+    columns:
+      - name: fixture_id
+        description: Primary key. One row per fixture. Tested for uniqueness on day 2.
+      - name: league_slug
+        description: Competition identifier, 38 distinct values.
+      - name: season
+        description: The feed's season label. Read the model description before grouping by this.
+      - name: kickoff_at
+        description: Kickoff as a real TIMESTAMPTZ, UTC.
+      - name: kickoff_date
+        description: Kickoff date in UTC. Convenience for daily grain joins.
+      - name: total_goals
+        description: home_goals + away_goals. Full time, excludes shootouts.
+      - name: result
+        description: Outcome from the home team's perspective.
+      - name: home_penalty_goals
+        description: Nullable. Null is "not reported", never assume zero.
+      - name: home_xg
+        description: KNOWN GAP, 100% null. Typed double so the contract is stable.

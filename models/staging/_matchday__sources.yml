@@ -1,0 +1,52 @@
+version: 2
+
+sources:
+  - name: matchday
+    description: >
+      Match results backfilled from a third-party football API by the `matchday`
+      project. Read in place as Parquet; there is no load step.
+    meta:
+      origin_repo: /home/ghost/matchday
+      licence_note: >
+        Code is ours to publish; the feed is third-party. Full Parquet stays local,
+        only a sampled fixture is committed.
+    tables:
+      - name: historical_results
+        description: One row per fixture, all leagues and seasons the backfill covers.
+        meta:
+          external_location: "/home/ghost/matchday/backfill/historical-results.parquet"
+          profiled_on: "2026-11-17"
+          profiled_rows: 64523
+        config:
+          external_location: "/home/ghost/matchday/backfill/historical-results.parquet"
+        columns:
+          - name: fixture_id
+            description: API fixture id. VARCHAR on disk; verified unique across all 64,523 rows.
+          - name: league_slug
+            description: 38 distinct values, e.g. `england-premier-league`.
+          - name: season
+            description: >
+              2021-2027. NOT a single convention: 37 leagues label a season by its
+              START year, nigeria-npfl labels it by its END year. See stg_matches docs.
+          - name: kickoff_utc
+            description: VARCHAR, ISO-8601 with a `+00:00` offset on every row. Cast in staging.
+          - name: home_team_id
+            description: Numeric id stored as VARCHAR. No team names anywhere in this feed.
+          - name: away_team_id
+            description: Numeric id stored as VARCHAR.
+          - name: home_goals
+            description: Full-time home goals. No nulls, no negatives.
+          - name: away_goals
+            description: Full-time away goals. No nulls, no negatives.
+          - name: home_xg
+            description: >
+              KNOWN GAP - 100% null (64,523 of 64,523) and typed as SQL NULL on disk,
+              so it has no usable type until data arrives.
+          - name: away_xg
+            description: KNOWN GAP - 100% null, as home_xg.
+          - name: home_penalty_goals
+            description: >
+              Penalty goals scored, as DOUBLE. 77.06% null (49,723 rows) as profiled
+              2026-11-17. Null means NOT REPORTED, not zero - explicit 0.0 also occurs.
+          - name: away_penalty_goals
+            description: As home_penalty_goals, same null rows.

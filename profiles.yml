@@ -1,0 +1,9 @@
+matchday_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: matchday.duckdb
+      threads: 4
+      extensions:
+        - parquet
