@@ -14,11 +14,12 @@ sources:
       - name: historical_results
         description: One row per fixture, all leagues and seasons the backfill covers.
         meta:
-          external_location: "/home/ghost/matchday/backfill/historical-results.parquet"
           profiled_on: "2026-11-17"
           profiled_rows: 64523
         config:
-          external_location: "/home/ghost/matchday/backfill/historical-results.parquet"
+          # Defaults to the full local feed. Override for the committed 657-row sample:
+          #   dbt run --vars 'matchday_source: fixtures/sample-results.parquet'
+          external_location: "{{ var('matchday_source', '/home/ghost/matchday/backfill/historical-results.parquet') }}"
         columns:
           - name: fixture_id
             description: API fixture id. VARCHAR on disk; verified unique across all 64,523 rows.

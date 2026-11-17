@@ -15,6 +15,11 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
+vars:
+  # The full feed is third-party and stays local. fixtures/sample-results.parquet
+  # is a committed 657-row stratified sample - all 38 leagues, all 7 seasons.
+  matchday_source: "/home/ghost/matchday/backfill/historical-results.parquet"
+
 models:
   matchday_analytics:
     staging:

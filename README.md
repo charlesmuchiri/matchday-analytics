@@ -67,3 +67,17 @@ models/staging/
 analyses/source_profile.sql
 docs/LOG.md
 ```
+
+## The full feed is not in this repo
+
+The code is ours; the feed is a third-party API's. `fixtures/sample-results.parquet` is a
+committed 657-row stratified sample — 3 fixtures per league-season, so all 38 leagues, all
+7 seasons and the `nigeria-npfl` 2027 convention case are represented. The full 64,523-row
+Parquet stays local.
+
+The source path is a dbt var, so either runs:
+
+```bash
+dbt run                                                              # full local feed
+dbt run --vars 'matchday_source: fixtures/sample-results.parquet'    # committed sample
+```
