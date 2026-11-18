@@ -193,3 +193,57 @@ columns.
 
 That is the entire argument for the discipline this week is teaching, and I did not have to
 make it in the abstract.
+
+## Model review, continued — Thu 19 Nov 2026 (01:00–02:00)
+
+Carried on after the first six findings. Five more, and the pattern did not change.
+
+**7. The gates were graded in sample.** `publish.py` fitted the calibrator on every pooled
+out-of-sample match, applied it to those same matches, fitted the conformal quantiles on the
+result, and handed all of it to `evaluate_gates`. The temperature is one parameter so its
+bias is small, but the conformal quantile is a quantile of the very nonconformity scores it
+was then graded against — it reproduced its nominal coverage close to tautologically. **The
+interval-coverage gate was not measuring anything, and it is one of the gates that decides
+whether a model publishes.**
+
+The repo already knew the rule. `scripts/walk_forward.py` says it in its own `report()`:
+"Never fit and grade a calibrator on the same matches: that reports the calibration it was
+handed rather than the calibration it achieves." The production path did not follow it.
+
+**8. `model_fingerprint` did not cover the function that publishes.** It hashed three
+prediction functions but not `predict_fixture_probs`, which turns a posterior into the
+numbers on the site. Its own docstring describes this failure happening to a different
+function. Proved the old logic missed a change to the draw loop and the new one catches it.
+
+**9. One penalty rate for 38 leagues.** 0.151 penalty goals a match in sweden-allsvenskan
+against 0.286 in france-ligue-1, pooled 0.228 — the pooled figure hands Sweden 0.077 goals
+a match it does not score. Third time in one night that a single number stood in for 38.
+
+**10. A duplicate `unique(fixture_id)` cannot see.** A team playing twice in a day, which is
+how the same fixture ingested under two provider ids hides. Corpus is clean; added before it
+is not.
+
+**11. The experiment could have confounded itself.** The three bucket widths imported the
+module before the per-league penalty rate landed. Comparing them to each other is fine — same
+code — but the intercept arm I planned to run later would have used different code, and the
+difference would have read as a variant effect. Now guarded by a model fingerprint per arm,
+which is the same mechanism as finding 8, one level up.
+
+### What I actually learned
+
+Four of the eleven findings were **one global number standing in for a per-group one**:
+dispersion, rho, penalty rate, and the scoring level the intercept would supply. That is not
+a coincidence — it is what a model looks like when it grows from five leagues to 38 and
+nobody re-asks which constants were only ever constant by accident.
+
+And three of them were **a principle the repo had already written down and not applied
+everywhere**: the gate calibration rule lived in a sibling script, the fingerprint argument
+lived in the function that lacked it, and the checkpoint-every-split lesson lived in
+`walk_forward.py` while `bucket_sweep.py` risked two hours. Writing a rule down is not the
+same as having it hold.
+
+Four of my own mistakes tonight, all caught before they ran: two missing imports, one use of
+a variable five lines before its assignment, and three test fixtures asserting things the
+new checks correctly rejected. Every one found by executing or reading the call order rather
+than by the module importing cleanly. That is the difference between a test suite and a
+check.
