@@ -99,3 +99,46 @@ cleverness required. Count the real-world thing distinctly and the trap disappea
 Claude let the first version of this quest pass on the artifact alone — I had answered
 "the rows will double" and nothing else. Quests now carry a lesson and a question that
 proves it, and an unanswered lesson blocks the next build. Shipping it is not finishing it.
+
+## Staleness investigation — Wed 18 Nov 2026
+
+Started from one query: `max(kickoff_date)` per league. 33 of 38 leagues were over 30 days
+stale, england-premier-league 59 days. Found four separate bugs, three now fixed.
+
+**1. `already_done()` froze every season in progress.** It returned True whenever the corpus
+held any rows for a league-season. A season being played gains matches weekly, so the
+Premier League was fetched after 50 matches and skipped on every run after. One API call
+settled provider vs cache: the provider had 100 finished matches, the corpus had 50. Fixed —
+a league-season is only done if older than the newest season held for that league. 7
+regression tests; the skip logic had none, which is how this survived.
+
+**2. `--from-cache` silently destroyed penalty data.** The archived /fixtures responses carry
+no penalty breakdown — `join_penalties()` pulls it from D1 — so a rebuild replaced a corpus
+at 25.5% penalty coverage with one at 0%. Rerunning `--penalties` restored only 8.3%: D1
+holds 5,493 rows while the corpus had accumulated 16,874. The difference was unrecoverable
+from D1 and had to be pulled back out of git. Fixed, and the fix is verified by rerunning the
+same destructive command: it now carries 16,874 rows across and holds coverage at 25.5%.
+
+**3. `.gitattributes` applied `text=auto eol=lf` to the training corpus.** Only png and jpg
+were exempt. The parquet holds 3,730 CR bytes, so it relied on git's NUL-byte sniff to escape
+line-ending normalisation. Now explicitly binary.
+
+**4. R2 is two months behind and has no penalty columns at all.** 64,523 rows, EPL ending
+20 September. This is what the nightly fit actually trains on — the local file is not what
+the model reads. NOT FIXED: the upload needs a permission this session does not have.
+
+### What this cost and what it bought
+
+38 API calls total (1 to diagnose, 37 to refetch). Corpus 64,523 -> 66,252 rows, worst league
+18 days behind instead of 66, freshness test green.
+
+### The lesson
+
+The code was correct and the tests passed. 2,300 test files, none of them testing data, so a
+two-month hole opened in the training corpus and the first thing to notice was a one-line
+aggregate on day two of learning dbt. Every bug above is a data bug that no unit test would
+ever catch, and three of the four only became visible because something was finally looking
+at the data itself rather than at the code that produces it.
+
+Also: bug 2 was caused by me, fixing bug 1. The rebuild looked safe because it spends no
+quota. "Costs nothing" and "loses nothing" are different claims, and I checked the wrong one.
