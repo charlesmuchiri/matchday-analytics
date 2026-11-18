@@ -37,17 +37,21 @@ renamed as (
         away_goals,
         home_goals + away_goals as total_goals,
 
+        -- Qualified with source. because the alias shadows the column it casts, and an
+        -- unqualified self-reference fails with "cannot be referenced before it is
+        -- defined" the moment the column goes missing upstream - which hid a real data
+        -- loss behind a binder error.
         -- counts stored as DOUBLE. Cast to int, but do NOT coalesce null to 0:
         -- explicit 0.0 occurs in the feed, so null here means "not reported" and
         -- filling it would fabricate 49,723 clean sheets' worth of penalty data.
-        cast(home_penalty_goals as integer) as home_penalty_goals,
-        cast(away_penalty_goals as integer) as away_penalty_goals,
+        cast(source.home_penalty_goals as integer) as home_penalty_goals,
+        cast(source.away_penalty_goals as integer) as away_penalty_goals,
 
         -- 100% null and SQL-NULL-typed on disk. Cast to the type the feed will use
         -- when it arrives, so the downstream contract does not change shape that day.
         -- Excluded from marts; a source test on day 4 asserts the gap is still a gap.
-        cast(home_xg as double) as home_xg,
-        cast(away_xg as double) as away_xg,
+        cast(source.home_xg as double) as home_xg,
+        cast(source.away_xg as double) as away_xg,
 
         case
             when home_goals > away_goals then 'home_win'
