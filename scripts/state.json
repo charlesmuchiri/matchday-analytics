@@ -1,7 +1,13 @@
 {
   "done": [],
   "drills": [],
-  "predictions": [],
+  "predictions": [
+    {
+      "date": "2026-11-18",
+      "text": "int_team_matches returns 129046 rows: 64523 fixtures x 2",
+      "missed": false
+    }
+  ],
   "freezes": [],
   "ambush": []
 }
