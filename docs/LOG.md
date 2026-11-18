@@ -142,3 +142,54 @@ at the data itself rather than at the code that produces it.
 
 Also: bug 2 was caused by me, fixing bug 1. The rebuild looked safe because it spends no
 quota. "Costs nothing" and "loses nothing" are different claims, and I checked the wrong one.
+
+## Model review — Thu 19 Nov 2026 (00:30)
+
+Asked for gaps in the prediction model. Found six, fixed five, specified the sixth.
+
+**1. The same null-as-zero mistake, in the model.** `features.py` filled null penalty goals
+with zero, so the pooled penalty rate was averaged over 70.9% false zeros — 0.0398 against
+a true 0.1367 home, understated 3.4x — and `publish.py` adds that rate to every published
+scoreline. At a 1.25/1.00 open-play rate, correcting it moves P(over 2.5) by **+4.28pp** and
+the draw by −1.20pp. The target also silently meant non-penalty goals on 29% of rows and
+total goals on the other 71%; `fit.py` now adds the rate back on exactly the rows that kept
+their penalties, so both halves describe the same quantity and no match is discarded.
+
+The existing test `test_null_penalties_are_treated_as_zero` asserted the defect as intended
+behaviour, with a comment explaining it. That is the same lesson as day 2, found twice in
+one project: a null is not a zero, and writing the bug down does not make it a decision.
+
+**2. One dispersion parameter for 38 leagues.** Variance/mean of goals runs 0.96
+(italy-serie-b, essentially Poisson) to 1.27 (uganda-premier-league). `rw_sigma` was
+already per league on exactly this reasoning; `alpha` had not been given it.
+
+**3. One Dixon-Coles rho for 38 leagues.** Fitted per league they disagree in *sign*:
+austria-bundesliga −0.0944 against ghana-premier-league +0.0830, pooled −0.0251 between
+them suiting neither. Worth +1.80pp and −2.81pp on those leagues' draw probabilities.
+
+**4. Shootout penalties counted as penalty goals.** Found by a check I wrote ten minutes
+earlier: 11 rows held more penalty goals than goals — an Argentinian 0-0 carrying four. The
+provider sends a shootout penalty as the same `goal:penalty`, separated only by
+`comments: "Penalty Shootout"`, and the Worker's canonical event never carried `comments`,
+so it had no way to tell them apart. Fixed in all three counters.
+
+**5. The xG likelihood is dead code.** xG is 100% null, so that branch has never executed
+and was due to go live untested on a production fit. Now covered by a fixture test.
+
+**6. Promotion and relegation — measured, not fixed.** 21.4% of teams change league. The
+aggregate across 299 moves is ~0 because promotions and relegations cancel; by direction it
+is severe (championship → premier league: **+0.963** goals a match more conceded) against a
+random-walk step of 0.21 goals per 180-day bucket. Specified in matchday's `DECISIONS.md`
+rather than guessed at: every candidate fix changes the generative model, and which one is
+right is a question for walk-forward, not for reasoning at midnight before a nightly fit.
+
+### The lesson
+
+matchday has 2,300 test files. Every one tests code, and the code was correct all evening —
+every function did exactly what it said. Four data defects and a two-month hole coexisted
+with a green suite. Everything found tonight was found by looking at the data: a
+`max(kickoff_date)`, a null-rate, a variance-to-mean ratio, an inequality between two
+columns.
+
+That is the entire argument for the discipline this week is teaching, and I did not have to
+make it in the abstract.
