@@ -9,5 +9,20 @@
     }
   ],
   "freezes": [],
-  "ambush": []
+  "ambush": [],
+  "proven": [
+    "w1-grain"
+  ],
+  "retest": [
+    {
+      "date": "2026-11-18",
+      "topic": "grain: why sum(goals_for) does not double",
+      "note": "Got the outcome right, mechanism wrong - thought both rows carry the SAME goals rather than SPLIT goals. Re-ask cold."
+    },
+    {
+      "date": "2026-11-18",
+      "topic": "grain: doubling depends on the filter, not the table",
+      "note": "Said halve the rows for a single team. Filtering to one team removes the duplicate. Re-ask cold."
+    }
+  ]
 }
