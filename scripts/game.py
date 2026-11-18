@@ -29,7 +29,7 @@ LEVELS = [(0, "Reads CSVs"), (500, "Writes SQL"), (1500, "Models data"),
 def load_state():
     if STATE.exists():
         return json.loads(STATE.read_text())
-    return {"done": [], "drills": [], "predictions": [], "freezes": [], "ambush": []}
+    return {"done": [], "proven": [], "drills": [], "predictions": [], "freezes": [], "ambush": []}
 
 
 def save_state(s):
@@ -113,6 +113,7 @@ def tally(state, quests, nodes):
     for p in state["predictions"]:
         xp += 40 if p.get("missed") else 20
     xp += 150 * len(state["ambush"])
+    xp += 75 * len(state["proven"])          # the lesson, not the artifact
     st = streak(state)
     xp += min(25 * st, 200)
     week_freezes = 2 - len([f for f in state["freezes"]
@@ -132,6 +133,14 @@ def level(xp):
 def bar(done, total, width=28):
     f = int(width * done / total) if total else 0
     return f"{C['g']}{'#' * f}{C['d']}{'.' * (width - f)}{C['x']}"
+
+
+def unproven(rows, state):
+    """Built, but the lesson has not been said back. This blocks the next build."""
+    for q, ok in rows:
+        if ok and q.get("prove") and q["id"] not in state["proven"]:
+            return q
+    return None
 
 
 def next_action(rows, state):
@@ -156,9 +165,15 @@ def cmd_xp(state, quests, nodes):
     flame = f"{C['y']}{st} day streak{C['x']}" if st else f"{C['d']}no streak{C['x']}"
     print(f"  {flame}   {C['d']}{tokens} freeze token(s) left   "
           f"{len(state['drills'])} drills   {len(state['predictions'])} predictions{C['x']}\n")
+    print(f"  {C['d']}[x] built + learned   [~] built, lesson not said back{C['x']}\n")
     for q, ok in rows:
         boss = q in quests["bosses"]
-        mark = f"{C['g']}[x]{C['x']}" if ok else (f"{C['r']}[ ]{C['x']}" if boss else f"{C['d']}[ ]{C['x']}")
+        if ok and q.get("prove") and q["id"] not in state["proven"]:
+            mark = f"{C['y']}[~]{C['x']}"   # built, lesson not said back
+        elif ok:
+            mark = f"{C['g']}[x]{C['x']}"
+        else:
+            mark = f"{C['r']}[ ]{C['x']}" if boss else f"{C['d']}[ ]{C['x']}"
         name = q["name"] if not boss else f"{C['B']}{C['r']}{q['name']}{C['x']}"
         dim = "" if ok or boss else C['d']
         print(f"  {mark} {dim}{name}{C['x']} {C['d']}{q['xp']}xp{C['x']}")
@@ -167,6 +182,17 @@ def cmd_xp(state, quests, nodes):
 
 def cmd_day(state, quests, nodes):
     xp, rows, st, tokens = tally(state, quests, nodes)
+
+    # shipping it is not finishing it. An unsaid lesson comes before the next build.
+    u = unproven(rows, state)
+    if u:
+        print(f"\n  {C['y']}{C['B']}SAY IT BACK{C['x']}  {C['d']}{u['name']}{C['x']}  {C['d']}75xp{C['x']}")
+        print(f"\n  {C['B']}Lesson:{C['x']} {u['lesson']}")
+        print(f"\n  {C['B']}Prove it:{C['x']} {u['prove']}")
+        print(f"\n  {C['d']}Out loud or to Claude, no notes. Then: make proven Q={u['id']}{C['x']}")
+        print(f"  {C['d']}Building the next thing does not count while this is open.{C['x']}\n")
+        return
+
     q = next_action(rows, state)
     print(f"\n  {C['d']}Minimum viable day: 25 minutes. One block. Then you are done.{C['x']}")
     if q is None:
@@ -176,6 +202,8 @@ def cmd_day(state, quests, nodes):
     head = f"{C['r']}{C['B']}BOSS{C['x']}" if boss else f"{C['c']}{C['B']}NEXT{C['x']}"
     print(f"\n  {head}  {C['B']}{q['name']}{C['x']}  {C['d']}{q['xp']}xp{C['x']}")
     print(f"        {q.get('do') or q.get('fight')}")
+    if q.get("lesson"):
+        print(f"\n  {C['d']}The lesson you are here for:{C['x']} {q['lesson']}")
     if boss:
         print(f"\n  {C['d']}Bosses must be seen to die. Commit the evidence.{C['x']}")
     print(f"\n  {C['d']}Predict first:  make predict{C['x']}")
@@ -257,6 +285,17 @@ def cmd_done(state):
     print(f"  {C['g']}{qid} marked done{C['x']}")
 
 
+def cmd_proven(state, quests, nodes):
+    if len(sys.argv) < 3:
+        print("usage: game.py proven <quest-id>")
+        return
+    qid = sys.argv[2]
+    if qid not in state["proven"]:
+        state["proven"].append(qid)
+        save_state(state)
+    print(f"\n  {C['g']}+75 XP{C['x']} {C['d']}lesson logged for {qid}{C['x']}\n")
+
+
 def cmd_ambush(state):
     score = sys.argv[2] if len(sys.argv) > 2 else input("  score 0/1/2: ").strip()
     if score == "2":
@@ -269,6 +308,7 @@ def cmd_ambush(state):
 
 def main():
     state = load_state()
+    state.setdefault("proven", [])
     quests = json.loads(QUESTS.read_text())
     nodes = manifest_nodes()
     cmd = sys.argv[1] if len(sys.argv) > 1 else "xp"
@@ -278,6 +318,7 @@ def main():
      "predict": lambda: cmd_predict(state),
      "freeze": lambda: cmd_freeze(state),
      "done": lambda: cmd_done(state),
+     "proven": lambda: cmd_proven(state, quests, nodes),
      "ambush": lambda: cmd_ambush(state),
      }.get(cmd, lambda: print(f"unknown: {cmd}"))()
 

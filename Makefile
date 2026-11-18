@@ -2,7 +2,7 @@ PY := .venv/bin/python
 DBT := .venv/bin/dbt
 GAME := $(PY) scripts/game.py
 
-.PHONY: day xp drill predict freeze boss done ambush build test docs sample
+.PHONY: day xp drill predict freeze boss done proven ambush build test docs sample
 
 ## the only command you need to remember
 day: ; @$(GAME) day
@@ -13,6 +13,7 @@ predict: ; @$(GAME) predict
 freeze: ; @$(GAME) freeze
 ambush: ; @$(GAME) ambush
 done: ; @$(GAME) done $(Q)
+proven: ; @$(GAME) proven $(Q)
 boss: ; @$(GAME) day
 
 build: ; $(DBT) build

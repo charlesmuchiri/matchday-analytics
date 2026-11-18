@@ -2,68 +2,241 @@
   "week": 1,
   "title": "SQL depth, warehouse, dbt",
   "quests": [
-    {"id": "w1-setup", "xp": 50, "name": "Venv, dbt-duckdb, smoke test prints 64523",
-     "do": "python -m venv .venv && .venv/bin/pip install dbt-core dbt-duckdb duckdb",
-     "check": {"type": "file", "path": ".venv/bin/dbt"}},
-
-    {"id": "w1-source", "xp": 50, "name": "sources.yml with external_location, no load step",
-     "do": "Point dbt straight at the Parquet. dbt debug must pass.",
-     "check": {"type": "file", "path": "models/staging/_matchday__sources.yml"}, "needs": ["w1-setup"]},
-
-    {"id": "w1-profile", "xp": 100, "name": "Profile the source before modelling it",
-     "do": "Row count, distinct leagues, seasons, nulls per column, is fixture_id unique. Write it in the log.",
-     "check": {"type": "file", "path": "analyses/source_profile.sql"}, "needs": ["w1-source"]},
-
-    {"id": "w1-stg", "xp": 100, "name": "stg_matches: rename, cast kickoff, decide on the xg columns",
-     "do": "dbt run. State the grain in one sentence.",
-     "check": {"type": "node", "id": "model.matchday_analytics.stg_matches"}, "needs": ["w1-source"]},
-
-    {"id": "w1-grain", "xp": 150, "name": "int_team_matches: two rows per fixture, one per team",
-     "do": "is_home, goals_for, goals_against. The highest-leverage decision in the project.",
-     "check": {"type": "node", "id": "model.matchday_analytics.int_team_matches"}, "needs": ["w1-stg"]},
-
-    {"id": "w1-tests", "xp": 100, "name": "Schema tests: unique, not_null, accepted_values, relationships",
-     "do": "dbt test green.",
-     "check": {"type": "tests_min", "n": 6}, "needs": ["w1-stg"]},
-
-    {"id": "w1-dims", "xp": 100, "name": "dim_team, dim_league, fct_team_match",
-     "do": "Teams have ids but no names. Decide: degenerate dimension, or enrich from matchday's raw JSON. Write it down.",
-     "check": {"type": "node", "id": "model.matchday_analytics.fct_team_match"}, "needs": ["w1-grain"]},
-
-    {"id": "w1-table", "xp": 150, "name": "mart_league_table, verified against a real table",
-     "do": "Points 3/1/0, GF, GA, GD, position. Pick a tie-break rule and defend it. Then check one league against reality.",
-     "check": {"type": "node", "id": "model.matchday_analytics.mart_league_table"}, "needs": ["w1-dims"]},
-
-    {"id": "w1-failmodes", "xp": 150, "name": "Singular tests for THIS feed's failure modes",
-     "do": "Negative goals, penalties > goals, self-fixture, future-dated result, season out of range, penalty coverage as warn, the xg gap documented.",
-     "check": {"type": "singular_min", "n": 5}, "needs": ["w1-tests"]},
-
-    {"id": "w1-severity", "xp": 100, "name": "Decide severity in writing: defect vs known limitation",
-     "do": "At least two tests must fail against real data. Choosing warn deliberately is the senior move.",
-     "check": {"type": "manual"}, "needs": ["w1-failmodes"]},
-
-    {"id": "w1-perf", "xp": 100, "name": "EXPLAIN ANALYZE the heaviest mart, read the plan out loud",
-     "do": "Projection pushdown, SELECT * vs two columns, view vs table materialisation. Measure, do not guess.",
-     "check": {"type": "manual"}, "needs": ["w1-table"]},
-
-    {"id": "w1-docs", "xp": 50, "name": "dbt docs generate, descriptions on every model",
-     "do": "The lineage graph is a portfolio asset.",
-     "check": {"type": "file", "path": "target/catalog.json"}, "needs": ["w1-dims"]},
-
-    {"id": "w1-ci", "xp": 100, "name": "GitHub Actions: dbt build, red on test failure",
-     "do": "Cache the venv. Run against the committed sample.",
-     "check": {"type": "glob", "path": ".github/workflows"}, "needs": ["w1-failmodes"]},
-
-    {"id": "w1-case", "xp": 100, "name": "Start the case study",
-     "do": "The problem, the grain decision, the severity decision, what you would change.",
-     "check": {"type": "file", "path": "docs/CASE_STUDY.md"}, "needs": ["w1-table"]}
+    {
+      "id": "w1-setup",
+      "xp": 50,
+      "name": "Venv, dbt-duckdb, smoke test prints 64523",
+      "do": "python -m venv .venv && .venv/bin/pip install dbt-core dbt-duckdb duckdb",
+      "check": {
+        "type": "file",
+        "path": ".venv/bin/dbt"
+      },
+      "lesson": "A pipeline that reads data in place has no load step, and no load step means no copy to go stale.",
+      "prove": "Why is pointing dbt at the Parquet safer than copying the rows into a database first?"
+    },
+    {
+      "id": "w1-source",
+      "xp": 50,
+      "name": "sources.yml with external_location, no load step",
+      "do": "Point dbt straight at the Parquet. dbt debug must pass.",
+      "check": {
+        "type": "file",
+        "path": "models/staging/_matchday__sources.yml"
+      },
+      "needs": [
+        "w1-setup"
+      ],
+      "lesson": "A source declaration is a contract: this is where the data is, and here is what is wrong with it. Written down once, not rediscovered by every person who uses it.",
+      "prove": "What breaks if the column descriptions live in your head instead of the yml?"
+    },
+    {
+      "id": "w1-profile",
+      "xp": 100,
+      "name": "Profile the source before modelling it",
+      "do": "Row count, distinct leagues, seasons, nulls per column, is fixture_id unique. Write it in the log.",
+      "check": {
+        "type": "file",
+        "path": "analyses/source_profile.sql"
+      },
+      "needs": [
+        "w1-source"
+      ],
+      "lesson": "Profile before modelling. Never trust a number in a plan or a README - re-measure it. The plan said penalties were 83% null; they were 77%.",
+      "prove": "Name two things profiling found that would have become bugs if you had modelled first."
+    },
+    {
+      "id": "w1-stg",
+      "xp": 100,
+      "name": "stg_matches: rename, cast kickoff, decide on the xg columns",
+      "do": "dbt run. State the grain in one sentence.",
+      "check": {
+        "type": "node",
+        "id": "model.matchday_analytics.stg_matches"
+      },
+      "needs": [
+        "w1-source"
+      ],
+      "lesson": "Staging is a thin, faithful layer: rename, fix types, nothing else. No business rules, no filtering, so anyone can trust it matches the source.",
+      "prove": "Why is filtering out the 2027 season the WRONG thing to do in staging?"
+    },
+    {
+      "id": "w1-grain",
+      "xp": 150,
+      "name": "int_team_matches: two rows per fixture, one per team",
+      "do": "is_home, goals_for, goals_against. The highest-leverage decision in the project.",
+      "check": {
+        "type": "node",
+        "id": "model.matchday_analytics.int_team_matches"
+      },
+      "needs": [
+        "w1-stg"
+      ],
+      "lesson": "Grain is what one row means. It decides what counting rows counts. 129,046 rows at team-match grain is 64,523 matches - the same table where SUM(goals_for) is correct and COUNT(*) is double.",
+      "prove": "Why did the row count double but the goal total not? And what is the key of each of the two models?"
+    },
+    {
+      "id": "w1-tests",
+      "xp": 100,
+      "name": "Schema tests: unique, not_null, accepted_values, relationships",
+      "do": "dbt test green.",
+      "check": {
+        "type": "tests_min",
+        "n": 6
+      },
+      "needs": [
+        "w1-stg"
+      ],
+      "lesson": "A schema test is an assumption written down so it fails loudly. unique + not_null on the key is how you prove the grain you claimed is the grain you have.",
+      "prove": "Your unique test on fixture_id passes today. What real-world event would make it start failing?"
+    },
+    {
+      "id": "w1-dims",
+      "xp": 100,
+      "name": "dim_team, dim_league, fct_team_match",
+      "do": "Teams have ids but no names. Decide: degenerate dimension, or enrich from matchday's raw JSON. Write it down.",
+      "check": {
+        "type": "node",
+        "id": "model.matchday_analytics.fct_team_match"
+      },
+      "needs": [
+        "w1-grain"
+      ],
+      "lesson": "Facts are events you measure; dimensions are the things you slice by. Splitting them is what lets one fact table answer questions nobody listed up front.",
+      "prove": "Is 'goals scored' a fact or a dimension? Is 'league' a fact or a dimension? Why?"
+    },
+    {
+      "id": "w1-table",
+      "xp": 150,
+      "name": "mart_league_table, verified against a real table",
+      "do": "Points 3/1/0, GF, GA, GD, position. Pick a tie-break rule and defend it. Then check one league against reality.",
+      "check": {
+        "type": "node",
+        "id": "model.matchday_analytics.mart_league_table"
+      },
+      "needs": [
+        "w1-dims"
+      ],
+      "lesson": "Business rules belong in the mart, not in staging. Points, tie-breaks and positions are competition rules that change - keep them where they can change.",
+      "prove": "Why did points (3/1/0) stay out of int_team_matches?"
+    },
+    {
+      "id": "w1-failmodes",
+      "xp": 150,
+      "name": "Singular tests for THIS feed's failure modes",
+      "do": "Negative goals, penalties > goals, self-fixture, future-dated result, season out of range, penalty coverage as warn, the xg gap documented.",
+      "check": {
+        "type": "singular_min",
+        "n": 5
+      },
+      "needs": [
+        "w1-tests"
+      ],
+      "lesson": "Generic tests catch generic problems. The tests worth your QA background are the ones only someone who read THIS feed could write.",
+      "prove": "Name a failure mode in this feed that not_null and unique would never catch."
+    },
+    {
+      "id": "w1-severity",
+      "xp": 100,
+      "name": "Decide severity in writing: defect vs known limitation",
+      "do": "At least two tests must fail against real data. Choosing warn deliberately is the senior move.",
+      "check": {
+        "type": "manual"
+      },
+      "needs": [
+        "w1-failmodes"
+      ],
+      "lesson": "Severity is a decision, not a default. Everything at error teaches the team to ignore the suite; the senior move is choosing which failures are defects and which are known limits.",
+      "prove": "Penalty data is 77% null. Why is that a warn and not an error?"
+    },
+    {
+      "id": "w1-perf",
+      "xp": 100,
+      "name": "EXPLAIN ANALYZE the heaviest mart, read the plan out loud",
+      "do": "Projection pushdown, SELECT * vs two columns, view vs table materialisation. Measure, do not guess.",
+      "check": {
+        "type": "manual"
+      },
+      "needs": [
+        "w1-table"
+      ],
+      "lesson": "Columnar storage reads only the columns you ask for. That is why SELECT * is not free, and why a query plan is worth reading instead of guessing.",
+      "prove": "Why is selecting two columns from Parquet so much cheaper than selecting all of them?"
+    },
+    {
+      "id": "w1-docs",
+      "xp": 50,
+      "name": "dbt docs generate, descriptions on every model",
+      "do": "The lineage graph is a portfolio asset.",
+      "check": {
+        "type": "file",
+        "path": "target/catalog.json"
+      },
+      "needs": [
+        "w1-dims"
+      ],
+      "lesson": "Docs are not decoration. The lineage graph answers 'if I change this, what breaks' - the question every data team asks and most cannot answer.",
+      "prove": "What question does the lineage graph answer that reading the SQL does not?"
+    },
+    {
+      "id": "w1-ci",
+      "xp": 100,
+      "name": "GitHub Actions: dbt build, red on test failure",
+      "do": "Cache the venv. Run against the committed sample.",
+      "check": {
+        "type": "glob",
+        "path": ".github/workflows"
+      },
+      "needs": [
+        "w1-failmodes"
+      ],
+      "lesson": "CI is the difference between tests existing and tests mattering. If a broken model can still be merged, the suite is advisory.",
+      "prove": "Why run CI against the 657-row sample instead of the full feed?"
+    },
+    {
+      "id": "w1-case",
+      "xp": 100,
+      "name": "Start the case study",
+      "do": "The problem, the grain decision, the severity decision, what you would change.",
+      "check": {
+        "type": "file",
+        "path": "docs/CASE_STUDY.md"
+      },
+      "needs": [
+        "w1-table"
+      ],
+      "lesson": "An interviewer buys the reasoning, not the repo. The decisions you can defend are the product.",
+      "prove": "Which decision this week would you defend hardest, and what is the strongest argument against it?"
+    }
   ],
   "bosses": [
-    {"id": "corruptor", "xp": 300, "name": "THE CORRUPTOR",
-     "fight": "Corrupt a copy of the Parquet - duplicate a fixture_id, flip a goal negative - and prove the suite goes red. Commit both runs: green on clean, red on corrupted.",
-     "check": {"type": "manual"}, "needs": ["w1-ci"]},
-    {"id": "panel", "xp": 400, "name": "THE PANEL",
-     "fight": "The four checks from ASSESSMENTS.md, AI off: explain-it, blank-page, break-it, defend-it. Scored honestly. A 1 is a 1.",
-     "check": {"type": "manual"}, "needs": ["w1-severity", "w1-perf"]}
+    {
+      "id": "corruptor",
+      "xp": 300,
+      "name": "THE CORRUPTOR",
+      "fight": "Corrupt a copy of the Parquet - duplicate a fixture_id, flip a goal negative - and prove the suite goes red. Commit both runs: green on clean, red on corrupted.",
+      "check": {
+        "type": "manual"
+      },
+      "needs": [
+        "w1-ci"
+      ],
+      "lesson": "A test suite nobody has watched fail is a decoration.",
+      "prove": "How do you know your tests can fail? What did you break, and did it go red?"
+    },
+    {
+      "id": "panel",
+      "xp": 400,
+      "name": "THE PANEL",
+      "fight": "The four checks from ASSESSMENTS.md, AI off: explain-it, blank-page, break-it, defend-it. Scored honestly. A 1 is a 1.",
+      "check": {
+        "type": "manual"
+      },
+      "needs": [
+        "w1-severity",
+        "w1-perf"
+      ],
+      "lesson": "Building it and being able to defend it are different skills, tested in different rooms.",
+      "prove": "Which of the four checks scored lowest, and what goes in the retest queue?"
+    }
   ]
 }
