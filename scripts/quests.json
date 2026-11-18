@@ -1,0 +1,69 @@
+{
+  "week": 1,
+  "title": "SQL depth, warehouse, dbt",
+  "quests": [
+    {"id": "w1-setup", "xp": 50, "name": "Venv, dbt-duckdb, smoke test prints 64523",
+     "do": "python -m venv .venv && .venv/bin/pip install dbt-core dbt-duckdb duckdb",
+     "check": {"type": "file", "path": ".venv/bin/dbt"}},
+
+    {"id": "w1-source", "xp": 50, "name": "sources.yml with external_location, no load step",
+     "do": "Point dbt straight at the Parquet. dbt debug must pass.",
+     "check": {"type": "file", "path": "models/staging/_matchday__sources.yml"}, "needs": ["w1-setup"]},
+
+    {"id": "w1-profile", "xp": 100, "name": "Profile the source before modelling it",
+     "do": "Row count, distinct leagues, seasons, nulls per column, is fixture_id unique. Write it in the log.",
+     "check": {"type": "file", "path": "analyses/source_profile.sql"}, "needs": ["w1-source"]},
+
+    {"id": "w1-stg", "xp": 100, "name": "stg_matches: rename, cast kickoff, decide on the xg columns",
+     "do": "dbt run. State the grain in one sentence.",
+     "check": {"type": "node", "id": "model.matchday_analytics.stg_matches"}, "needs": ["w1-source"]},
+
+    {"id": "w1-grain", "xp": 150, "name": "int_team_matches: two rows per fixture, one per team",
+     "do": "is_home, goals_for, goals_against. The highest-leverage decision in the project.",
+     "check": {"type": "node", "id": "model.matchday_analytics.int_team_matches"}, "needs": ["w1-stg"]},
+
+    {"id": "w1-tests", "xp": 100, "name": "Schema tests: unique, not_null, accepted_values, relationships",
+     "do": "dbt test green.",
+     "check": {"type": "tests_min", "n": 6}, "needs": ["w1-stg"]},
+
+    {"id": "w1-dims", "xp": 100, "name": "dim_team, dim_league, fct_team_match",
+     "do": "Teams have ids but no names. Decide: degenerate dimension, or enrich from matchday's raw JSON. Write it down.",
+     "check": {"type": "node", "id": "model.matchday_analytics.fct_team_match"}, "needs": ["w1-grain"]},
+
+    {"id": "w1-table", "xp": 150, "name": "mart_league_table, verified against a real table",
+     "do": "Points 3/1/0, GF, GA, GD, position. Pick a tie-break rule and defend it. Then check one league against reality.",
+     "check": {"type": "node", "id": "model.matchday_analytics.mart_league_table"}, "needs": ["w1-dims"]},
+
+    {"id": "w1-failmodes", "xp": 150, "name": "Singular tests for THIS feed's failure modes",
+     "do": "Negative goals, penalties > goals, self-fixture, future-dated result, season out of range, penalty coverage as warn, the xg gap documented.",
+     "check": {"type": "singular_min", "n": 5}, "needs": ["w1-tests"]},
+
+    {"id": "w1-severity", "xp": 100, "name": "Decide severity in writing: defect vs known limitation",
+     "do": "At least two tests must fail against real data. Choosing warn deliberately is the senior move.",
+     "check": {"type": "manual"}, "needs": ["w1-failmodes"]},
+
+    {"id": "w1-perf", "xp": 100, "name": "EXPLAIN ANALYZE the heaviest mart, read the plan out loud",
+     "do": "Projection pushdown, SELECT * vs two columns, view vs table materialisation. Measure, do not guess.",
+     "check": {"type": "manual"}, "needs": ["w1-table"]},
+
+    {"id": "w1-docs", "xp": 50, "name": "dbt docs generate, descriptions on every model",
+     "do": "The lineage graph is a portfolio asset.",
+     "check": {"type": "file", "path": "target/catalog.json"}, "needs": ["w1-dims"]},
+
+    {"id": "w1-ci", "xp": 100, "name": "GitHub Actions: dbt build, red on test failure",
+     "do": "Cache the venv. Run against the committed sample.",
+     "check": {"type": "glob", "path": ".github/workflows"}, "needs": ["w1-failmodes"]},
+
+    {"id": "w1-case", "xp": 100, "name": "Start the case study",
+     "do": "The problem, the grain decision, the severity decision, what you would change.",
+     "check": {"type": "file", "path": "docs/CASE_STUDY.md"}, "needs": ["w1-table"]}
+  ],
+  "bosses": [
+    {"id": "corruptor", "xp": 300, "name": "THE CORRUPTOR",
+     "fight": "Corrupt a copy of the Parquet - duplicate a fixture_id, flip a goal negative - and prove the suite goes red. Commit both runs: green on clean, red on corrupted.",
+     "check": {"type": "manual"}, "needs": ["w1-ci"]},
+    {"id": "panel", "xp": 400, "name": "THE PANEL",
+     "fight": "The four checks from ASSESSMENTS.md, AI off: explain-it, blank-page, break-it, defend-it. Scored honestly. A 1 is a 1.",
+     "check": {"type": "manual"}, "needs": ["w1-severity", "w1-perf"]}
+  ]
+}
