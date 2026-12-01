@@ -187,10 +187,15 @@ models:
       tie-breaks already applied. The route to full accuracy is to archive those
       standings locally and reconcile against them, not to re-derive 38 regulations.
 
-      NOT YET VERIFIED against an official table. Internal arithmetic reconciles
-      (wins = losses, GF = GA, points = W*3+D, W+D+L = played, 380 matches implied for
-      EPL 2025), but that proves consistency, not correctness. External verification is
-      an open item.
+      VERIFIED against the official table on 2026-12-01: england-premier-league season
+      2026 matches the published table on every column for all 20 teams - played, won,
+      drawn, lost, GF, GA, GD and points. The only apparent gap was Ipswich and Coventry
+      showing one fewer match than the official table, which was the two of them playing
+      each other live at 0-0 at the time of the check: one draw and one point each,
+      correctly absent because this pipeline ingests finished fixtures only.
+
+      Internal arithmetic also reconciles: wins = losses, GF = GA, points = W*3+D,
+      W+D+L = played, and 380 matches implied for the completed EPL 2025 season.
     columns:
       - name: league_season_team_id
         description: Primary key at this grain, `league_slug-season-team_id`.
