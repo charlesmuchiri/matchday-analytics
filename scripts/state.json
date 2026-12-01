@@ -1,5 +1,7 @@
 {
-  "done": [],
+  "done": [
+    "w1-dims"
+  ],
   "drills": [],
   "predictions": [
     {
@@ -21,7 +23,8 @@
     "w1-source",
     "w1-profile",
     "w1-stg",
-    "w1-tests"
+    "w1-tests",
+    "w1-dims"
   ],
   "retest": [
     {
@@ -53,6 +56,11 @@
       "date": "2026-12-01",
       "topic": "dbt DOES read the yml - descriptions are the exception",
       "note": "Generalised 'the job does not read yml' too far. external_location drives execution; data_tests compile and run; only description is ignored. Corrected mid-session, re-ask cold."
+    },
+    {
+      "date": "2026-12-01",
+      "topic": "what makes something a fact vs a dimension",
+      "note": "Used 'does it change?' as the test. Wrong: league names changed 0 times, team names 17, both dimensions. The test is additivity at the event grain - sum(goals_for)=177003 means something, sum(league_id) does not. Re-ask cold."
     }
   ]
 }
