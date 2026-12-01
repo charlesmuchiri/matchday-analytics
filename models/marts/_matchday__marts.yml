@@ -163,3 +163,77 @@ models:
           - accepted_values:
               arguments:
                 values: ['win', 'draw', 'loss']
+
+  - name: mart_league_table
+    description: >
+      One row per team per season per league. 4,128 rows. This is where the rulebook
+      lives - everything upstream carries only what was measured.
+
+      POINTS: 3/1/0. Correct for every row here (the feed starts at season 2021), but
+      stated explicitly because England used 2 points for a win until 1981.
+
+      ORDER: points, then goal difference, then goals scored. That is the Premier
+      League's real rule, so england-premier-league can be checked against the
+      published table.
+
+      KNOWN LIMITATION, measured: Spain and Italy break ties on head-to-head results,
+      so their order can differ from the official table. Of 4,128 rows, 1,460 are level
+      on points with someone - 1,346 settled by goal difference, 106 by goals scored,
+      and 8 genuinely unresolved and flagged `arbitrary`. Points, GF, GA and GD are
+      never affected; only the order within a tied group.
+
+      One rule rather than 38 researched rulebooks because the site never publishes a
+      computed table - matchday's standings cron fetches the provider's own `rank` with
+      tie-breaks already applied. The route to full accuracy is to archive those
+      standings locally and reconcile against them, not to re-derive 38 regulations.
+
+      NOT YET VERIFIED against an official table. Internal arithmetic reconciles
+      (wins = losses, GF = GA, points = W*3+D, W+D+L = played, 380 matches implied for
+      EPL 2025), but that proves consistency, not correctness. External verification is
+      an open item.
+    columns:
+      - name: league_season_team_id
+        description: Primary key at this grain, `league_slug-season-team_id`.
+        data_tests:
+          - unique
+          - not_null
+      - name: league_slug
+        description: The competition.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_league')
+                field: league_slug
+      - name: team_id
+        description: The team.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_id
+      - name: position
+        description: >
+          1-based position under the rule above. Read position_decided_by before
+          trusting the order of teams level on points.
+        data_tests:
+          - not_null
+      - name: points
+        description: 3/1/0. Always equals won*3 + drawn.
+        data_tests:
+          - not_null
+      - name: position_decided_by
+        description: >
+          How far down the tie-break this row's position needed. 'points' means the
+          order is rule-independent and safe to read. 'arbitrary' means it fell through
+          to team_id for determinism and carries no meaning.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['points', 'goal_difference', 'goals_for', 'arbitrary']
+      - name: played
+        description: Matches played. Always equals won + drawn + lost.
+        data_tests:
+          - not_null
