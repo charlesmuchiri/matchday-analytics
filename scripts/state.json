@@ -11,7 +11,8 @@
   "freezes": [],
   "ambush": [],
   "proven": [
-    "w1-grain"
+    "w1-grain",
+    "w1-setup"
   ],
   "retest": [
     {
@@ -41,8 +42,13 @@
     },
     {
       "date": "2026-12-01",
-      "topic": "view vs table: what makes the number fresh",
-      "note": "Said the freshness came from the parquet. It comes from stg_matches being a VIEW - proved with a same-file view/table demo (5 vs 3). Needed the lesson re-taught from scratch. Re-ask cold before anything else."
+      "topic": "what documentation actually protects",
+      "note": "Said missing descriptions would break the dbt job. Docs are inert - the job runs identically. What breaks is a person: someone filters season=2025 and silently compares EPL 2025-26 against NPFL 2024-25. Re-ask cold."
+    },
+    {
+      "date": "2026-12-01",
+      "topic": "dbt DOES read the yml - descriptions are the exception",
+      "note": "Generalised 'the job does not read yml' too far. external_location drives execution; data_tests compile and run; only description is ignored. Corrected mid-session, re-ask cold."
     }
   ]
 }
