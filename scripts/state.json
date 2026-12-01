@@ -9,12 +9,7 @@
     },
     {
       "date": "2026-12-01",
-      "text": "~20 schema tests. fixture_id unique PASSES. a home_xg test FAILS. kickoff_utc not_null PASSES.",
-      "missed": false
-    },
-    {
-      "date": "2026-12-01",
-      "text": "22 tests, not ~20. fixture_id unique + kickoff_at not_null passed as predicted. The home_xg failure never happened: no such test was written. A test you do not write cannot fail - and a not_null on a documented KNOWN GAP would report a limitation as a defect.",
+      "text": "shape",
       "missed": true
     }
   ],
@@ -25,7 +20,8 @@
     "w1-setup",
     "w1-source",
     "w1-profile",
-    "w1-stg"
+    "w1-stg",
+    "w1-tests"
   ],
   "retest": [
     {

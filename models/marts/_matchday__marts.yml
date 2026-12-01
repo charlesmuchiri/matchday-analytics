@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: dim_team
+    description: >
+      One row per team, 920 rows, keyed on the provider's team_id.
+
+      Built by enriching from matchday's raw JSON archive rather than carrying team_id
+      as a degenerate dimension. Ids are stable and names are not - which is the reason
+      to split them, not a reason to skip the dimension. Facts store only the id; the
+      volatile label lives here, one row per team.
+
+      Measured before promised: all 920 team ids in the corpus have a name in the
+      archive, at 0 provider calls.
+
+      NAME CHURN IS REAL, not hypothetical. 17 teams carry two names, because the
+      provider changed convention between season 2023 and 2024: `Bayern Munich` became
+      `Bayern München`, `Hertha Berlin` became `Hertha BSC`, `Vfl Bochum` became
+      `VfL Bochum`, `como` became `Como`. Grouping by name yields 937 teams instead of
+      920 - 17 phantom clubs. That is what this dimension exists to prevent.
+
+      Rule: team_name is the name on the team's MOST RECENT fixture (season, then
+      kickoff). Stated, not accidental.
+
+      Materialized as a TABLE - the only copy in the project. The raw archive is
+      local-only with no committed sample, so a view would make downstream models
+      unrunnable wherever those 256 files are absent. The copy is the boundary.
+    columns:
+      - name: team_id
+        description: Provider team id. Stable across renames. Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: team_name
+        description: Name from the team's most recent fixture.
+        data_tests:
+          - not_null
+      - name: distinct_names_seen
+        description: >
+          How many different names the archive holds for this id. 1 for 903 teams,
+          2 for 17. Greater than 1 is a rename or a spelling change, NOT a defect -
+          surfaced as a column so it is looked at rather than discovered by accident.
+        data_tests:
+          - not_null
+      - name: fixtures_played
+        description: Distinct fixtures this team appears in, across all leagues and seasons.
+        data_tests:
+          - not_null
+

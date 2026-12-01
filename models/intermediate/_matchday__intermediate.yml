@@ -40,6 +40,13 @@ models:
         description: The team this row is about. 920 distinct teams.
         data_tests:
           - not_null
+          # Every team in the facts must have a dimension row. This is the test that
+          # would catch dim_team silently losing a team - which a view over the raw
+          # archive could do just by the archive being incomplete.
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_id
 
       - name: opponent_id
         description: The other team in the same fixture.

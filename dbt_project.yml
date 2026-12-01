@@ -20,6 +20,12 @@ vars:
   # is a committed 657-row stratified sample - all 38 leagues, all 7 seasons.
   matchday_source: "/home/ghost/matchday/backfill/historical-results.parquet"
 
+  # The provider's untransformed responses, 256 files. LOCAL ONLY - there is no
+  # committed sample, so any model reading this cannot run in CI. That is the
+  # price of enriching from raw, and it is why dim_team is a table: downstream
+  # models depend on the table, not on the JSON being present.
+  matchday_raw_source: "/home/ghost/matchday/backfill/raw/*.json"
+
 models:
   matchday_analytics:
     staging:
@@ -28,3 +34,6 @@ models:
     intermediate:
       +materialized: view
       +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts
