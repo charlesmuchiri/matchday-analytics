@@ -6,13 +6,26 @@
       "date": "2026-11-18",
       "text": "int_team_matches returns 129046 rows: 64523 fixtures x 2",
       "missed": false
+    },
+    {
+      "date": "2026-12-01",
+      "text": "~20 schema tests. fixture_id unique PASSES. a home_xg test FAILS. kickoff_utc not_null PASSES.",
+      "missed": false
+    },
+    {
+      "date": "2026-12-01",
+      "text": "22 tests, not ~20. fixture_id unique + kickoff_at not_null passed as predicted. The home_xg failure never happened: no such test was written. A test you do not write cannot fail - and a not_null on a documented KNOWN GAP would report a limitation as a defect.",
+      "missed": true
     }
   ],
   "freezes": [],
   "ambush": [],
   "proven": [
     "w1-grain",
-    "w1-setup"
+    "w1-setup",
+    "w1-source",
+    "w1-profile",
+    "w1-stg"
   ],
   "retest": [
     {
@@ -39,11 +52,6 @@
       "date": "2026-12-01",
       "topic": "why backfill/raw exists and not straight-to-parquet",
       "note": "Answered 'quota' - correct for why a copy exists at all, wrong for the extra hop. Real answer: 40 raw fields vs 12 parquet columns, raw enables rebuild without re-fetch. Re-ask cold."
-    },
-    {
-      "date": "2026-12-01",
-      "topic": "what documentation actually protects",
-      "note": "Said missing descriptions would break the dbt job. Docs are inert - the job runs identically. What breaks is a person: someone filters season=2025 and silently compares EPL 2025-26 against NPFL 2024-25. Re-ask cold."
     },
     {
       "date": "2026-12-01",

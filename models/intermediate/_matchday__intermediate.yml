@@ -4,30 +4,71 @@ models:
   - name: int_team_matches
     description: >
       One row per TEAM per fixture - every fixture appears twice, once from each team's
-      point of view. 64,523 fixtures become 129,046 rows, and that doubling is the point:
+      point of view. 66,262 fixtures become 132,524 rows, and that doubling is the point:
       it turns "how is this team doing" into a single GROUP BY on team_id instead of
       branching on home_team_id vs away_team_id in every downstream query.
 
       Points (3/1/0) are deliberately NOT here. Points are a competition rule that has
       varied by era and league, not a fact about the match, so they live in the mart.
 
-      Verified on build: 129,046 rows, team_match_id unique, wins (47,563) exactly equal
-      losses, draws (33,920) even, and total goals_for equals stg_matches total_goals
-      (171,799) - the two grains agree.
+      The row count is now asserted rather than remembered: the relationships test ties
+      every fixture_id back to stg_matches, and team_match_id is unique at this grain.
     columns:
       - name: team_match_id
         description: Primary key at this grain, `fixture_id-team_id`.
+        # This is the claim the whole model rests on. fixture_id is deliberately NOT
+        # unique here - it appears exactly twice - so uniqueness is only meaningful
+        # on the composite key.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: fixture_id
+        description: >
+          The fixture this row describes. Appears TWICE, once per team. Not unique here
+          by design - see team_match_id.
+        data_tests:
+          - not_null
+          # Nothing may appear at this grain that does not exist upstream. This is the
+          # test that would catch a fabricated or orphaned fixture.
+          - relationships:
+              arguments:
+                to: ref('stg_matches')
+                field: fixture_id
+
       - name: team_id
         description: The team this row is about. 920 distinct teams.
+        data_tests:
+          - not_null
+
       - name: opponent_id
         description: The other team in the same fixture.
+        data_tests:
+          - not_null
+
       - name: is_home
         description: True on the home-side row, false on the away-side row.
+        data_tests:
+          - not_null
+
       - name: goals_for
         description: Goals scored by team_id in this fixture.
+        data_tests:
+          - not_null
+
       - name: goals_against
         description: Goals conceded by team_id in this fixture.
+        data_tests:
+          - not_null
+
       - name: outcome
         description: win / draw / loss from team_id's point of view.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['win', 'draw', 'loss']
+
       - name: penalty_goals_for
         description: Nullable - null means not reported, never assume zero.
+        # No not_null, same reasoning as stg_matches.home_penalty_goals.

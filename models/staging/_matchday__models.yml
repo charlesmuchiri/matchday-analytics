@@ -13,29 +13,72 @@ models:
          its start year (england-premier-league season 2026 ran Aug 2026 onward).
          nigeria-npfl labels by END year: its season 2026 ran Aug 2025 - May 2026,
          and its season 2027 is the campaign in progress. So season 2027 is not future
-         or corrupt data - it is one league's naming convention, and 2027 holds 118 rows
+         or corrupt data - it is one league's naming convention, and 2027 holds 128 rows
          from one league only.
 
-      2. Penalty goals are 77% null and null means "not reported", not zero.
+      2. Penalty goals are nullable by contract and null means "not reported", not
+         zero. As of 2026-12-01 the backfill has reached 100% coverage, so there are
+         currently 0 nulls - but the contract stays nullable, because coverage is a
+         fact about today and the meaning of null is a fact about the feed.
 
       3. home_xg / away_xg are 100% null. They are carried through typed as double so
          the schema does not change when the feed starts populating them.
     columns:
       - name: fixture_id
-        description: Primary key. One row per fixture. Tested for uniqueness on day 2.
+        description: Primary key. One row per fixture.
+        data_tests:
+          - unique
+          - not_null
+
       - name: league_slug
         description: Competition identifier, 38 distinct values.
+        data_tests:
+          - not_null
+
       - name: season
         description: The feed's season label. Read the model description before grouping by this.
+        data_tests:
+          - not_null
+          # Not a guess - these are the 7 labels the feed actually uses today.
+          # WARN, not error: a new season is news, not a defect. It should interrupt
+          # a person, not fail the build every August.
+          - accepted_values:
+              arguments:
+                values: [2021, 2022, 2023, 2024, 2025, 2026, 2027]
+              config:
+                severity: warn
+
       - name: kickoff_at
         description: Kickoff as a real TIMESTAMPTZ, UTC.
+        # The one that earns its keep: the VARCHAR -> timestamptz cast must not
+        # silently null a row. A failed cast is a filter wearing a cast's clothes.
+        data_tests:
+          - not_null
+
       - name: kickoff_date
         description: Kickoff date in UTC. Convenience for daily grain joins.
+        data_tests:
+          - not_null
+
       - name: total_goals
         description: home_goals + away_goals. Full time, excludes shootouts.
+        data_tests:
+          - not_null
+
       - name: result
         description: Outcome from the home team's perspective.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['home_win', 'away_win', 'draw']
+
       - name: home_penalty_goals
         description: Nullable. Null is "not reported", never assume zero.
+        # Deliberately NO not_null. The column is nullable by contract; asserting
+        # otherwise would make a green build depend on backfill coverage.
+
       - name: home_xg
         description: KNOWN GAP, 100% null. Typed double so the contract is stable.
+        # Deliberately NO not_null. The gap is documented and accepted; a test here
+        # would fail by design and report a known limitation as a defect.
