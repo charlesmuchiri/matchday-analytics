@@ -91,3 +91,75 @@ models:
         description: Distinct season labels present. Read dim_league alongside stg_matches' season warning.
         data_tests:
           - not_null
+
+  - name: fct_team_match
+    description: >
+      The published fact table. One row per TEAM per fixture - 132,524 rows from 66,262
+      fixtures. Every team question becomes a GROUP BY team_id instead of a branch on
+      home vs away.
+
+      Close in shape to int_team_matches on purpose. The difference is contract, not
+      structure: int_ is plumbing this project may rewrite at will, fct_ is a promise
+      about grain, names and meaning, and the tests below are that promise.
+
+      POINTS ARE DELIBERATELY ABSENT. Everything here was measured - goals were counted
+      on the pitch. Points were awarded by a rulebook (England used 2 for a win until
+      1981, and competitions still differ), so they are a fact about a competition's
+      rules applied to a match, not about the match. Storing them would bake one era's
+      rulebook into 132,524 rows.
+
+      The cost of deferring: "later" must mean ONE place, or three rules appear and
+      nobody knows which chart used which. That place is mart_league_table.
+    columns:
+      - name: team_match_id
+        description: Primary key at this grain, `fixture_id-team_id`.
+        data_tests:
+          - unique
+          - not_null
+      - name: fixture_id
+        description: Appears exactly twice, once per team. Not unique here by design.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_matches')
+                field: fixture_id
+      - name: team_id
+        description: The team this row is about.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_id
+      - name: opponent_id
+        description: The other team in the fixture. Also a dim_team key.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_id
+      - name: league_slug
+        description: The competition. Joins to dim_league.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_league')
+                field: league_slug
+      - name: goals_for
+        description: Goals scored by team_id. Measured, not derived.
+        data_tests:
+          - not_null
+      - name: goals_against
+        description: Goals conceded by team_id. Measured, not derived.
+        data_tests:
+          - not_null
+      - name: outcome
+        description: win / draw / loss from team_id's point of view.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['win', 'draw', 'loss']
