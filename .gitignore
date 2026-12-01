@@ -5,3 +5,6 @@ logs/
 *.duckdb
 *.duckdb.wal
 .user.yml
+
+# personal training state: retest queue, scores, streak
+scripts/state.json
