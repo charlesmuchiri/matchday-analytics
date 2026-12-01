@@ -47,3 +47,47 @@ models:
         data_tests:
           - not_null
 
+
+  - name: dim_league
+    description: >
+      One row per league, 38 rows, keyed on league_slug.
+
+      KEY DECISION: league_slug, not the provider's league_id. The two are 1:1 here
+      (38 ids, 38 slugs, 38 pairs, verified), so this is a dependency choice rather
+      than a data constraint. The parquet carries league_slug and does not carry
+      league_id at all - keying on the id would route every fact-to-league join
+      through the local-only raw archive, making the facts unrunnable wherever those
+      256 files are absent.
+
+      Accepted cost: league_slug is matchday's own derived label, so it is less stable
+      than a provider id - rename a competition and the slug can move while the id
+      cannot. Accepted because a slug change turns the relationships test from
+      stg_matches red immediately, rather than mismatching in silence.
+
+      Unlike dim_team, no league has ever changed name in this archive: all 38 have
+      distinct_names_seen = 1.
+    columns:
+      - name: league_slug
+        description: matchday's league identifier, e.g. `england-premier-league`. Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: league_id
+        description: >
+          The provider's numeric league id. Carried, not keyed. Tested unique because
+          the 1:1 mapping is an assumption worth failing loudly if it ever breaks.
+        data_tests:
+          - unique
+          - not_null
+      - name: league_name
+        description: Human name from the league's most recent fixture.
+        data_tests:
+          - not_null
+      - name: league_country
+        description: Country from the league's most recent fixture.
+        data_tests:
+          - not_null
+      - name: seasons_covered
+        description: Distinct season labels present. Read dim_league alongside stg_matches' season warning.
+        data_tests:
+          - not_null

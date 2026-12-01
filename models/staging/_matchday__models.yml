@@ -34,6 +34,12 @@ models:
         description: Competition identifier, 38 distinct values.
         data_tests:
           - not_null
+          # Every league in the facts must have a dimension row, and a slug that moves
+          # upstream must go red here rather than mismatch quietly.
+          - relationships:
+              arguments:
+                to: ref('dim_league')
+                field: league_slug
 
       - name: season
         description: The feed's season label. Read the model description before grouping by this.
